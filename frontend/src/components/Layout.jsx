@@ -36,7 +36,7 @@ export default function Layout({ variant = "admin" }) {
   const handleLogout = async () => {
     await logout();
     toast("Signed out", "success");
-    navigate("/login");
+    navigate(variant === "admin" ? "/admin" : "/login");
   };
 
   const SidebarContent = (

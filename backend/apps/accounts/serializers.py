@@ -155,6 +155,9 @@ class LoginSerializer(TokenObtainPairSerializer):
     def validate(self, attrs):
         data = super().validate(attrs)
         user = self.user
+        request = self.context.get("request")
+        if request and request.data.get("admin_only") and not user.is_staff_role:
+            raise serializers.ValidationError({"detail": "Admin or staff credentials are required."})
         profile = getattr(user, "student_profile", None)
         data["user"] = {
             "id": user.id,
@@ -166,6 +169,8 @@ class LoginSerializer(TokenObtainPairSerializer):
             "student_id": profile.student_id if profile else None,
             "batch": profile.batch.name if profile else None,
             "dining_active": profile.dining_active if profile else None,
+            "student": StudentSerializer(profile).data if profile else None,
+            "needs_onboarding": user.role == User.Role.STUDENT and profile is None,
         }
         return data
 
@@ -173,11 +178,58 @@ class LoginSerializer(TokenObtainPairSerializer):
 class ProfileSerializer(serializers.ModelSerializer):
     full_name = serializers.CharField(read_only=True)
     student = serializers.SerializerMethodField()
+    needs_onboarding = serializers.SerializerMethodField()
 
     class Meta:
         model = User
-        fields = ["id", "username", "first_name", "last_name", "full_name", "email", "phone", "role", "student"]
+        fields = [
+            "id", "username", "first_name", "last_name", "full_name",
+            "email", "phone", "role", "student", "needs_onboarding",
+        ]
 
     def get_student(self, obj):
         profile = getattr(obj, "student_profile", None)
         return StudentSerializer(profile).data if profile else None
+
+    def get_needs_onboarding(self, obj):
+        return obj.role == User.Role.STUDENT and not hasattr(obj, "student_profile")
+
+
+class StudentOnboardingSerializer(serializers.Serializer):
+    """Complete a Google-authenticated student's profile with Student ID and Batch."""
+
+    student_id = serializers.CharField(max_length=30)
+    batch = serializers.PrimaryKeyRelatedField(queryset=Batch.objects.filter(is_active=True))
+    full_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    department = serializers.CharField(max_length=100, default="Textile Engineering", required=False)
+    session = serializers.CharField(max_length=50, required=False, allow_blank=True)
+    phone = serializers.CharField(max_length=20, required=False, allow_blank=True)
+
+    def validate_student_id(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("Student ID is required.")
+        if Student.objects.filter(student_id__iexact=value).exists():
+            raise serializers.ValidationError("A student with this Student ID already exists.")
+        return value
+
+    @transaction.atomic
+    def save(self, user):
+        full_name = self.validated_data.get("full_name", "").strip()
+        if full_name:
+            first, _, last = full_name.partition(" ")
+            user.first_name = first
+            user.last_name = last
+        phone = self.validated_data.get("phone", "").strip()
+        if phone:
+            user.phone = phone
+        user.save()
+
+        return Student.objects.create(
+            user=user,
+            student_id=self.validated_data["student_id"],
+            batch=self.validated_data["batch"],
+            department=self.validated_data.get("department") or "Textile Engineering",
+            session=self.validated_data.get("session", "").strip(),
+            dining_active=True,
+        )

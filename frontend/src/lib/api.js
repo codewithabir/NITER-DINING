@@ -32,7 +32,7 @@ api.interceptors.response.use(
       } catch {
         localStorage.removeItem("access");
         localStorage.removeItem("refresh");
-        window.location.href = "/login";
+        window.location.href = window.location.pathname.startsWith("/admin") ? "/admin" : "/login";
       }
     }
     return Promise.reject(error);

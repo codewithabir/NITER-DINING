@@ -17,31 +17,59 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const access = localStorage.getItem("access");
     if (access) {
-      loadProfile().catch(() => { localStorage.removeItem("access"); localStorage.removeItem("refresh"); }).finally(() => setLoading(false));
+      loadProfile()
+        .catch(() => {
+          localStorage.removeItem("access");
+          localStorage.removeItem("refresh");
+        })
+        .finally(() => setLoading(false));
     } else {
       setLoading(false);
     }
   }, []);
 
-  const login = async (username, password) => {
-    const { data } = await api.post("/auth/login/", { username, password });
+  const login = async (username, password, { adminOnly = false } = {}) => {
+    const { data } = await api.post("/auth/login/", {
+      username,
+      password,
+      ...(adminOnly ? { admin_only: true } : {}),
+    });
     localStorage.setItem("access", data.access);
     localStorage.setItem("refresh", data.refresh);
     setUser(data.user);
-    try { await loadProfile(); } catch {}
+    try {
+      return await loadProfile();
+    } catch {
+      return data.user;
+    }
+  };
+
+  const googleLogin = async (payload) => {
+    const { data } = await api.post("/auth/google/", payload);
+    localStorage.setItem("access", data.access);
+    localStorage.setItem("refresh", data.refresh);
+    setUser(data.user);
     return data.user;
+  };
+
+  const completeOnboarding = async (payload) => {
+    const { data } = await api.post("/auth/student-onboarding/", payload);
+    setUser(data);
+    return data;
   };
 
   const logout = async () => {
     const refresh = localStorage.getItem("refresh");
-    try { await api.post("/auth/logout/", { refresh }); } catch {}
+    try {
+      await api.post("/auth/logout/", { refresh });
+    } catch {}
     localStorage.removeItem("access");
     localStorage.removeItem("refresh");
     setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, loadProfile }}>
+    <AuthContext.Provider value={{ user, loading, login, googleLogin, completeOnboarding, logout, loadProfile }}>
       {children}
     </AuthContext.Provider>
   );
@@ -57,7 +85,13 @@ export function ProtectedRoute({ children, roles }) {
   return children;
 }
 
-export function homeForRole(role) {
-  if (role === "student") return "/student";
+export function homeForRole(userOrRole) {
+  if (typeof userOrRole === "object" && userOrRole !== null) {
+    if (userOrRole.role === "student") {
+      return userOrRole.needs_onboarding ? "/student/onboarding" : "/student";
+    }
+    return "/admin";
+  }
+  if (userOrRole === "student") return "/student";
   return "/admin";
 }
