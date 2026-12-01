@@ -54,7 +54,10 @@ export default function Login() {
       );
       navigate(homeForRole(loggedInUser), { replace: true });
     } catch (err) {
-      toast(err.response?.data?.detail || "Google sign-in failed", "error");
+      const msg =
+        err.response?.data?.detail ||
+        (err.response ? `Google sign-in failed (HTTP ${err.response.status})` : "Cannot reach backend server. Make sure the Django server is running.");
+      toast(msg, "error");
     } finally {
       setBusy(false);
     }
@@ -124,7 +127,10 @@ export default function Login() {
       );
       navigate(homeForRole(loggedInUser), { replace: true });
     } catch (err) {
-      toast(err.response?.data?.detail || "Google sign-in failed", "error");
+      const msg =
+        err.response?.data?.detail ||
+        (err.response ? `Google sign-in failed (HTTP ${err.response.status})` : "Cannot reach backend server. Make sure the Django server is running.");
+      toast(msg, "error");
     } finally {
       setBusy(false);
     }
