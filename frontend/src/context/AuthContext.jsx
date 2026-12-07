@@ -43,6 +43,12 @@ export function AuthProvider({ children }) {
     return data.user;
   };
 
+  const loginWithTokens = (data) => {
+    setStoredTokens({ access: data.access, refresh: data.refresh });
+    setUser(data.user);
+    return data.user;
+  };
+
   const logout = async () => {
     const tokens = getStoredTokens();
     try {
@@ -64,6 +70,7 @@ export function AuthProvider({ children }) {
         loading,
         isAuthenticated: Boolean(user),
         login,
+        loginWithTokens,
         logout,
         refreshUser: loadUser,
       }}

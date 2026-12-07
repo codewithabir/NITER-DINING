@@ -205,3 +205,6 @@ CORS_ALLOW_CREDENTIALS = True
 
 # QR Encryption Key (optional in dev; required in prod)
 QR_ENCRYPTION_KEY = os.environ.get("QR_ENCRYPTION_KEY", "")
+
+# Google OAuth2 Client ID (for Sign up / Sign in with Google)
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
