@@ -45,7 +45,10 @@ export function getTomorrowISO() {
 }
 
 export function extractApiError(err, fallback = "Something went wrong.") {
-  const data = err?.response?.data;
+  if (!err?.response) {
+    return "Cannot connect to the backend server. Make sure Django is running on port 8000.";
+  }
+  const data = err.response.data;
   if (!data) return fallback;
   if (typeof data.detail === "string") return data.detail;
   if (typeof data.message === "string" && data.message !== "Request failed.")
